@@ -15,6 +15,9 @@ readme = "README.md"
 license = { file = "LICENSE" }
 keywords = ["statistics", "iterative-proportional-fitting", "geospatial", "allocation"]
 
+[project.urls]
+Repository = "https://github.com/chourmo/statisticshelpers"
+
 [project.optional-dependencies]
 test = ["pytest>=8"]
 build = ["build>=1"]
@@ -25,13 +28,38 @@ build-backend = "hatchling.build"
 requires = ["hatchling"]
 
 [tool.pixi.workspace]
-channels = ['https://prefix.dev/urbandev']
-platforms = ['osx-arm64']
+channels = ['https://prefix.dev/conda-forge', 'https://prefix.dev/urbandev']
+platforms = ['osx-arm64', 'osx-64', 'linux-64']
+preview = ['pixi-build']
 
 [tool.pixi.pypi-dependencies]
 statisticshelpers = { path = ".", editable = true }
 
 [tool.pixi.tasks]
+build-conda = "pixi publish --path . --target-dir dist"
+publish-conda-dry-run = "pixi publish --dry-run --target-channel https://prefix.dev/urbandev"
+publish-conda = "pixi publish --target-channel https://prefix.dev/urbandev"
+test = "python -m pytest"
+notebook = "marimo edit notebooks/usage.py"
+
+[tool.pixi.package]
+name = "statisticshelpers"
+version = "0.1.0"
+publish = true
+
+[tool.pixi.package.build]
+backend = { name = "pixi-build-python", version = "0.*" }
+
+[tool.pixi.package.host-dependencies]
+hatchling = ">=1.26,<2"
+
+[tool.pixi.package.run-dependencies]
+python = ">=3.11,<3.16"
+numpy = ">=2,<3"
+pandas = ">=2,<4"
+geopandas = ">=1,<2"
+pyarrow = ">=20,<27"
+shapely = ">=2,<3"
 
 [tool.pixi.dependencies]
 pandas = ">=3.1.1,<4"

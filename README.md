@@ -142,3 +142,31 @@ pixi run -e notebook marimo edit notebooks/usage.py
 pixi run python -m pytest
 pixi run python -m build
 ```
+
+## Publishing to prefix.dev
+
+Prefix.dev hosts conda-format packages; publishing there does not upload to
+Anaconda.org. Authenticate with an account that can upload to `urbandev`:
+
+```bash
+pixi auth login prefix.dev --oauth
+```
+
+Preview the publish set:
+
+```bash
+pixi publish --dry-run --target-channel https://prefix.dev/urbandev
+```
+
+Build and publish directly to the Prefix.dev `urbandev` channel:
+
+```bash
+pixi publish --target-channel https://prefix.dev/urbandev
+```
+
+Replace the target if your channel has a different name or namespace:
+
+```bash
+pixi publish --target-channel https://prefix.dev/<namespace>/<channel>
+```
+

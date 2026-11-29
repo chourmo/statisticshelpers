@@ -5,6 +5,8 @@
 # Python build outputs
 build/
 dist/
+*.conda
+*.tar.bz2
 *.egg-info/
 .pytest_cache/
 __pycache__/
