@@ -1,0 +1,64 @@
+[project]
+authors = [{name = "chourmo", email = "vincenttinet@icloud.com"}]
+dependencies = [
+  "numpy>=2",
+  "pandas>=2",
+  "geopandas>=1",
+  "pyarrow>=20",
+  "shapely>=2",
+]
+name = "statisticshelpers"
+requires-python = ">= 3.11"
+version = "0.1.0"
+description = "Small statistical and spatial allocation helpers"
+readme = "README.md"
+license = { file = "LICENSE" }
+keywords = ["statistics", "iterative-proportional-fitting", "geospatial", "allocation"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+build = ["build>=1"]
+notebook = ["marimo>=0.18"]
+
+[build-system]
+build-backend = "hatchling.build"
+requires = ["hatchling"]
+
+[tool.pixi.workspace]
+channels = ['https://prefix.dev/urbandev']
+platforms = ['osx-arm64']
+
+[tool.pixi.pypi-dependencies]
+statisticshelpers = { path = ".", editable = true }
+
+[tool.pixi.tasks]
+
+[tool.pixi.dependencies]
+pandas = ">=3.1.1,<4"
+pyarrow = ">=26.0.1,<27"
+geopandas = ">=1.2.0,<2"
+numpy = ">=2,<3"
+shapely = ">=2,<3"
+
+[tool.pixi.feature.test.dependencies]
+pytest = ">=8,<9"
+python-build = ">=1,<2"
+
+[tool.pixi.feature.test.pypi-dependencies]
+pyright = ">=1.1"
+
+[tool.pixi.feature.notebook.pypi-dependencies]
+marimo = ">=0.18"
+pyright = ">=1.1"
+
+[tool.pixi.environments]
+test = ["test"]
+notebook = ["notebook"]
+
+[tool.pyright]
+include = ["src", "tests", "notebooks"]
+exclude = [".pixi", "build", "dist"]
+typeCheckingMode = "basic"
+pythonVersion = "3.11"
+reportMissingImports = false
+reportMissingModuleSource = false
