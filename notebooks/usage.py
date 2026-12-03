@@ -1,57 +1,60 @@
 import marimo
 
-__generated_with = "0.18"
+__generated_with = "0.26.0"
 app = marimo.App(width="medium")
 
-
-@app.cell
-def _():
+with app.setup:
     import marimo as mo
 
-    return (mo,)
+    import pandas as pd
+    import geopandas as gpd
+    from shapely.geometry import Point
+
+    #import statisticshelpers as sh
+    from src.statisticshelpers import iterative_proportional_fitting
 
 
 @app.cell
-def _(mo):
-    mo.md(
-        r"""
-# Statisticshelpers: interactive examples
+def _():
+    mo.md(r"""
+    # Statisticshelpers: interactive examples
 
-This notebook explains two package functions:
+    This notebook explains two package functions:
 
-1. `iterative_proportional_fitting` adjusts a contingency table to target
-   row and column totals.
-2. `match_supply_demand` allocates spatial demand units to nearby supply
-   locations.
+    1. `iterative_proportional_fitting` adjusts a contingency table to target
+       row and column totals.
+    2. `match_supply_demand` allocates spatial demand units to nearby supply
+       locations.
 
-The examples use small datasets so that each calculation can be inspected
-directly.
-        """
-    )
-    return
+    The examples use small datasets so that each calculation can be inspected
+    directly.
+    """)
 
 
 @app.cell
-def _(mo):
-    mo.md(
-        r"""
-## 1. Iterative proportional fitting
+def _():
+    with open("/Users/vincenttinet/Documents/GitHub/statisticshelpers/src/statisticshelpers/iterative_proportional_fitting.py", "r") as _f:
+        ...
 
-The starting table is a small three-level pandas `Series`. Its index names
-are `group`, `row`, and `column`, and the series name is `count`.
-
-Two additional Series provide the row and column targets. The function
-averages each group's row and column total, then alternately scales rows
-and columns until the marginal residual is small enough.
-        """
-    )
     return
 
 
 @app.cell
 def _():
-    import pandas as pd
+    mo.md(r"""
+    ## 1. Iterative proportional fitting
 
+    The starting table is a small three-level pandas `Series`. Its index names
+    are `group`, `row`, and `column`, and the series name is `count`.
+
+    Two additional Series provide the row and column targets. The function
+    averages each group's row and column total, then alternately scales rows
+    and columns until the marginal residual is small enough.
+    """)
+
+
+@app.cell
+def _():
     values_index = pd.MultiIndex.from_tuples(
         [
             ("g", "a", "x"),
@@ -84,12 +87,11 @@ def _():
         ),
         name="column_total",
     )
-
-    return column_marginals, pd, row_marginals, values
+    return column_marginals, row_marginals, values
 
 
 @app.cell
-def _(mo):
+def _():
     ipf_error = mo.ui.slider(
         start=0.0001,
         stop=0.01,
@@ -109,17 +111,7 @@ def _(mo):
 
 
 @app.cell
-def _(
-    column_marginals,
-    ipf_error,
-    ipf_iterations,
-    mo,
-    pd,
-    row_marginals,
-    values,
-):
-    from statisticshelpers import iterative_proportional_fitting
-
+def _(column_marginals, ipf_error, ipf_iterations, row_marginals, values):
     fitted, diagnostics = iterative_proportional_fitting(
         values,
         row_marginals,
@@ -149,34 +141,29 @@ def _(
             ),
         ]
     )
-    return fitted, diagnostics
-
-
-@app.cell
-def _(mo):
-    mo.md(
-        r"""
-## 2. Distance-based supply-demand matching
-
-Demand rows contain one count per location, and supply rows contain one
-capacity per location. Geometry is used only when both GeoDataFrames have
-the same defined projected CRS.
-
-In this example:
-
-- `EPSG:3857` uses metres.
-- `max_distance` is the search radius.
-- `distance_scale` controls how quickly candidate weight decreases.
-- `seed` makes random allocation reproducible.
-        """
-    )
-    return
 
 
 @app.cell
 def _():
-    import geopandas as gpd
-    from shapely.geometry import Point
+    mo.md(r"""
+    ## 2. Distance-based supply-demand matching
+
+    Demand rows contain one count per location, and supply rows contain one
+    capacity per location. Geometry is used only when both GeoDataFrames have
+    the same defined projected CRS.
+
+    In this example:
+
+    - `EPSG:3857` uses metres.
+    - `max_distance` is the search radius.
+    - `distance_scale` controls how quickly candidate weight decreases.
+    - `seed` makes random allocation reproducible.
+    """)
+
+
+@app.cell
+def _():
+
 
     demand = gpd.GeoDataFrame(
         {
@@ -202,12 +189,11 @@ def _():
         ],
         crs="EPSG:3857",
     )
-
     return demand, supply
 
 
 @app.cell
-def _(mo):
+def _():
     max_distance = mo.ui.slider(
         start=100,
         stop=2000,
@@ -227,13 +213,7 @@ def _(mo):
 
 
 @app.cell
-def _(
-    demand,
-    distance_scale,
-    max_distance,
-    mo,
-    supply,
-):
+def _(demand, distance_scale, max_distance, supply):
     from statisticshelpers import match_supply_demand
 
     allocations, residuals = match_supply_demand(
@@ -250,38 +230,30 @@ def _(
     mo.vstack(
         [
             mo.md("### Allocations"),
-            mo.ui.table(
-                allocations
-                if not allocations.empty
-                else allocations
-            ),
+            mo.ui.table(allocations if not allocations.empty else allocations),
             mo.md("### Unmet demand"),
             mo.ui.table(residuals["demand"].rename("demand").reset_index()),
             mo.md("### Unused supply"),
             mo.ui.table(residuals["supply"].rename("supply").reset_index()),
         ]
     )
-    return allocations, residuals
 
 
 @app.cell
-def _(mo):
-    mo.md(
-        r"""
-## Interpretation
+def _():
+    mo.md(r"""
+    ## Interpretation
 
-- A positive allocation count assigns that many demand units to a supply.
-- Residual demand is the demand not assigned within the search radius or
-  after nearby capacities are exhausted.
-- Residual supply is capacity that remains unused.
-- `seed=42` makes the probabilistic allocation reproducible.
+    - A positive allocation count assigns that many demand units to a supply.
+    - Residual demand is the demand not assigned within the search radius or
+      after nearby capacities are exhausted.
+    - Residual supply is capacity that remains unused.
+    - `seed=42` makes the probabilistic allocation reproducible.
 
-The algorithm is a heuristic, not a guaranteed optimal transportation
-solution. Its candidate limit and search radius may intentionally leave
-feasible or optimal-looking allocations unmatched.
-        """
-    )
-    return
+    The algorithm is a heuristic, not a guaranteed optimal transportation
+    solution. Its candidate limit and search radius may intentionally leave
+    feasible or optimal-looking allocations unmatched.
+    """)
 
 
 if __name__ == "__main__":

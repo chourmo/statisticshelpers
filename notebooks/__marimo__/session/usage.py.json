@@ -1,0 +1,99 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.26.0",
+    "script_metadata_hash": null
+  },
+  "cells": [
+    {
+      "id": "setup",
+      "code_hash": "b4a9d38d32ce0648d7cc15aa3bf35a99",
+      "outputs": [
+        {
+          "type": "error",
+          "ename": "ModuleNotFoundError",
+          "evalue": "No module named 'src'",
+          "traceback": [
+            "<span class=\"codehilite\"><div class=\"highlight\"><pre><span></span><span class=\"gt\">Traceback (most recent call last):</span>\n  File <span class=\"nb\">\"/var/folders/d9/w324wk_s7vj5lhzn9k6s02zr0000gn/T/marimo_85859/__marimo__cell_setup_.py\"</span>, line <span class=\"m\">8</span>, in <span class=\"n\">&lt;module&gt;</span>\n<span class=\"w\">    </span><span class=\"kn\">from</span><span class=\"w\"> </span><span class=\"nn\">src.statisticshelpers</span><span class=\"w\"> </span><span class=\"kn\">import</span> <span class=\"n\">iterative_proportional_fitting</span>\n<span class=\"gr\">ModuleNotFoundError</span>: <span class=\"n\">No module named 'src'</span>\n</pre></div>\n</span>"
+          ],
+          "code": "import marimo as mo\n\nimport pandas as pd\nimport geopandas as gpd\nfrom shapely.geometry import Point\n\n#import statisticshelpers as sh\nfrom src.statisticshelpers import iterative_proportional_fitting"
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stderr",
+          "text": "<span class=\"codehilite\"><div class=\"highlight\"><pre><span></span><span class=\"gt\">Traceback (most recent call last):</span>\n  File <span class=\"nb\">\"/var/folders/d9/w324wk_s7vj5lhzn9k6s02zr0000gn/T/marimo_85859/__marimo__cell_setup_.py\"</span>, line <span class=\"m\">8</span>, in <span class=\"n\">&lt;module&gt;</span>\n<span class=\"w\">    </span><span class=\"kn\">from</span><span class=\"w\"> </span><span class=\"nn\">src.statisticshelpers</span><span class=\"w\"> </span><span class=\"kn\">import</span> <span class=\"n\">iterative_proportional_fitting</span>\n<span class=\"gr\">ModuleNotFoundError</span>: <span class=\"n\">No module named 'src'</span>\n</pre></div>\n</span>",
+          "mimetype": "application/vnd.marimo+traceback",
+          "code": "import marimo as mo\n\nimport pandas as pd\nimport geopandas as gpd\nfrom shapely.geometry import Point\n\n#import statisticshelpers as sh\nfrom src.statisticshelpers import iterative_proportional_fitting"
+        }
+      ]
+    },
+    {
+      "id": "Hbol",
+      "code_hash": "e0d925c69ff9f1cc993d93cd2a6df9f4",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "OTCD",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "MJUe",
+      "code_hash": "84d095442aa2461ff0a78e97ffb303c1",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": "8f0d22480e597c5a9fda66c6e1a9ad14",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "bkHC",
+      "code_hash": "85ef14a30bea8524e5ae5d8f498f9099",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "lEQa",
+      "code_hash": "5989451c0db6af7801ac1fb573598bd4",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "PKri",
+      "code_hash": "6270dd08db1cf3ab9f2d651e363713a7",
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "Xref",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "SFPL",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "BYtC",
+      "code_hash": null,
+      "outputs": [],
+      "console": []
+    },
+    {
+      "id": "RGSE",
+      "code_hash": "8d8fcf305af4175d40ce3eb5f7d34e72",
+      "outputs": [],
+      "console": []
+    }
+  ]
+}
