@@ -65,9 +65,9 @@ pyarrow = ">=26.0.1,<27"
 geopandas = ">=1.2.0,<2"
 numpy = ">=2,<3"
 shapely = ">=2,<3"
+pytest = ">=9.2.0,<10"
 
 [tool.pixi.feature.test.dependencies]
-pytest = ">=8,<9"
 python-build = ">=1,<2"
 
 [tool.pixi.feature.test.pypi-dependencies]

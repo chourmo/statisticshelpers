@@ -133,7 +133,7 @@ against the returned allocation count before they are returned.
 ## Development
 
 ```bash
-pixi run -e test test
+pixi run test
 pixi run -e test python -m build
 ```
 
