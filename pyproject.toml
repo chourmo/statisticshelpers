@@ -39,7 +39,6 @@ statisticshelpers = { path = ".", editable = true }
 build-conda = "pixi publish --path . --target-dir dist"
 publish-conda-dry-run = "pixi publish --dry-run --target-channel https://prefix.dev/urbandev"
 test = "python -m pytest"
-notebook = "marimo edit notebooks/usage.py"
 
 [tool.pixi.package]
 name = "statisticshelpers"

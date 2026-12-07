@@ -5,8 +5,12 @@ sampling, and spatial supply-demand allocation.
 
 ## Installation
 
+statisticshelpers is published as a conda package on the prefix.dev `urbandev`
+channel (it is not on PyPI):
+
 ```bash
-pip install statisticshelpers
+pixi workspace channel add https://prefix.dev/urbandev
+pixi add statisticshelpers
 ```
 
 ## Iterative proportional fitting
@@ -126,21 +130,11 @@ With `return_residuals=True`, the second dictionary contains the allocator's
 exact unmet-demand and unused-supply arrays. They are conservation-checked
 against the returned allocation count before they are returned.
 
-## Interactive notebook
-
-An executable Marimo walkthrough is available at
-[`notebooks/usage.py`](/Users/vincenttinet/Documents/GitHub/statisticshelpers/notebooks/usage.py).
-Start it with:
-
-```bash
-pixi run -e notebook marimo edit notebooks/usage.py
-```
-
 ## Development
 
 ```bash
-pixi run python -m pytest
-pixi run python -m build
+pixi run -e test test
+pixi run -e test python -m build
 ```
 
 ## Publishing to prefix.dev
