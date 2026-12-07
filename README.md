@@ -130,16 +130,6 @@ With `return_residuals=True`, the second dictionary contains the allocator's
 exact unmet-demand and unused-supply arrays. They are conservation-checked
 against the returned allocation count before they are returned.
 
-## Interactive notebook
-
-An executable Marimo walkthrough is available at
-[`notebooks/usage.py`](notebooks/usage.py).
-Start it with:
-
-```bash
-pixi run -e notebook marimo edit notebooks/usage.py
-```
-
 ## Development
 
 ```bash
