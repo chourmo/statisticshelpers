@@ -1,7 +1,7 @@
 """Distance-based allocation of parking demand to available spaces."""
 
 from numbers import Integral, Real
-from typing import Literal, overload
+from typing import Literal, cast, overload
 
 import geopandas as gpd
 import numpy as np
@@ -84,7 +84,7 @@ def _prepare_matches(
     active_supply = np.flatnonzero(unused)
     demand_edges, supply_edges, distances = [], [], []
     if len(active_supply):
-        index = supply.geometry.iloc[active_supply].sindex
+        index = cast(gpd.GeoSeries, supply.geometry.iloc[active_supply]).sindex
         for start in range(0, len(active_demand), batch_size):
             batch = active_demand[start : start + batch_size]
             pairs = index.query(
