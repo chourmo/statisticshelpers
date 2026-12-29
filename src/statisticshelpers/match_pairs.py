@@ -27,9 +27,7 @@ def _counts(frame: gpd.GeoDataFrame, column: str) -> np.ndarray:
             or (floats != np.floor(floats)).any()
         ):
             raise ValueError(f"{column!r} must contain non-negative integer counts")
-    elif bool((values < 0).any()) or bool(
-        (values > np.iinfo(np.int64).max).any()
-    ):
+    elif bool((values < 0).any()) or bool((values > np.iinfo(np.int64).max).any()):
         raise ValueError(f"{column!r} contains a count outside the int64 range")
     return values.to_numpy(dtype=np.int64, copy=True)
 
@@ -336,9 +334,7 @@ def match_supply_demand(
             ["demand_pos", "supply_pos", "distance"], sort=False, as_index=False
         )["count"].sum()
     result = pd.DataFrame(result)
-    allocated_count = (
-        int(result.loc[:, "count"].sum()) if len(result) else 0
-    )
+    allocated_count = int(result.loc[:, "count"].sum()) if len(result) else 0
     unmet_count = int(unmet.sum())
     unused_count = int(unused.sum())
     original_demand = int(sum(map(int, demand[demand_col].to_numpy())))
