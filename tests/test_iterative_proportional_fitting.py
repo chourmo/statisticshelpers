@@ -36,9 +36,7 @@ def ipf_inputs():
 def test_iterative_proportional_fitting_marginals():
     values, marginals_1, marginals_2 = ipf_inputs()
 
-    result = iterative_proportional_fitting(
-        values, marginals_1, marginals_2, "group"
-    )
+    result = iterative_proportional_fitting(values, marginals_1, marginals_2, "group")
 
     assert result.sum(axis=1).tolist() == [60, 40]
     assert result.sum(axis=0).tolist() == [50, 50]
@@ -150,9 +148,7 @@ def test_iterative_proportional_fitting_rejects_string_values():
     values = values.astype(str)
 
     with pytest.raises(TypeError, match="numeric"):
-        iterative_proportional_fitting(
-            values, marginals_1, marginals_2, "group"
-        )
+        iterative_proportional_fitting(values, marginals_1, marginals_2, "group")
 
 
 def test_iterative_proportional_fitting_rejects_duplicate_marginal_index():
@@ -160,9 +156,7 @@ def test_iterative_proportional_fitting_rejects_duplicate_marginal_index():
     marginals_1 = pd.concat([marginals_1, marginals_1.iloc[:1]])
 
     with pytest.raises(ValueError, match="unique"):
-        iterative_proportional_fitting(
-            values, marginals_1, marginals_2, "group"
-        )
+        iterative_proportional_fitting(values, marginals_1, marginals_2, "group")
 
 
 def test_iterative_proportional_fitting_reports_nonconvergence():

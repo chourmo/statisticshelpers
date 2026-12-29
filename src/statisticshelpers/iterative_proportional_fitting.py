@@ -79,8 +79,7 @@ def _validate_input(values, marginals_1, marginals_2, group_column, error, max_i
     column_names = [name for name in marginals_2.index.names if name != group_column]
     if len(row_names) != 1 or len(column_names) != 1:
         raise ValueError(
-            "iterative proportional fitting requires one row level "
-            "and one column level"
+            "iterative proportional fitting requires one row level and one column level"
         )
     row_name, column_name = row_names[0], column_names[0]
     if set(values.index.names) != {group_column, row_name, column_name}:
@@ -230,7 +229,7 @@ def iterative_proportional_fitting(
     row_error = float("inf")
     column_error = float("inf")
 
-    for iterations in range(1, max_iter + 1):
+    for iterations in range(1, max_iter + 1):  # noqa: B007 (read after the loop)
         for group, matrix in fitted_groups:
             row_targets = row_targets_by_group[group].to_numpy(dtype=np.float64)
             column_targets = column_targets_by_group[group].to_numpy(dtype=np.float64)
