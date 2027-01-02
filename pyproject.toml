@@ -1,13 +1,13 @@
 [project]
 authors = [{name = "chourmo", email = "vincenttinet@icloud.com"}]
-dependencies = ["numpy>=2.5.1,<3", "pandas>=3.0.5,<4", "geopandas>=1.2.0,<2", "pyarrow>=24.0.0,<27", "shapely>=2.1.1,<3"]
+dependencies = ["numpy>=2.5.1,<3", "pandas>=3.0.5,<4", "pyarrow>=24.0.0,<27"]
 name = "statisticshelpers"
 requires-python = ">=3.12"
-version = "0.1.1"
-description = "Small statistical and spatial allocation helpers"
+version = "0.2.0"
+description = "Small statistical and allocation helpers"
 readme = "README.md"
 license = { file = "LICENSE" }
-keywords = ["statistics", "iterative-proportional-fitting", "geospatial", "allocation"]
+keywords = ["statistics", "iterative-proportional-fitting", "allocation"]
 
 [project.urls]
 Repository = "https://github.com/chourmo/statisticshelpers"
@@ -37,7 +37,7 @@ test = "python -m pytest"
 
 [tool.pixi.package]
 name = "statisticshelpers"
-version = "0.1.1"
+version = "0.2.0"
 publish = true
 
 [tool.pixi.package.build]
@@ -50,17 +50,13 @@ hatchling = "==1.26.3"
 python = ">=3.12"
 numpy = ">=2.5.1,<3"
 pandas = ">=3.0.5,<4"
-geopandas = ">=1.2.0,<2"
 pyarrow = ">=24.0.0,<27"
-shapely = ">=2.1.1,<3"
 
 [tool.pixi.dependencies]
 ruff = ">=0.17.8,<0.18"
 pandas = ">=3.1.2,<4"
 pyarrow = ">=26.0.1,<27"
-geopandas = ">=1.2.1,<2"
 numpy = ">=2.5.5,<3"
-shapely = ">=2.2.0,<3"
 pytest = ">=9.2.0,<10"
 
 [tool.pixi.feature.test.dependencies]
@@ -87,9 +83,7 @@ reportMissingModuleSource = false
 python = "3.12.*"
 numpy = "2.5.1.*"
 pandas = "3.0.5.*"
-geopandas = "1.2.0.*"
 pyarrow = "24.0.0.*"
-shapely = "2.1.1.*"
 pytest = ">=9.2.0,<10"
 
 [tool.pixi.feature.oldest.pypi-dependencies]
