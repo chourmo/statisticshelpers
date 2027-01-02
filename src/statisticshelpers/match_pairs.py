@@ -1,23 +1,25 @@
-"""Distance-based allocation of parking demand to available spaces."""
+"""Allocation of demand to supply, from the cost of each pair."""
 
 from numbers import Integral, Real
-from typing import Literal, cast, overload
+from typing import Literal, overload
 
-import geopandas as gpd
 import numpy as np
 import pandas as pd
-import shapely
 from pandas.api.types import is_bool_dtype, is_float_dtype, is_integer_dtype
 
 
-def _counts(frame: gpd.GeoDataFrame, column: str) -> np.ndarray:
-    values = frame[column]
+def _counts(values: pd.Series, name: str) -> np.ndarray:
+    """Values of demand or supply, checked, as int64"""
+    if not isinstance(values, pd.Series):
+        raise TypeError(f"{name} must be a pandas Series")
+    if not values.index.is_unique:
+        raise ValueError(f"{name} index must be unique")
     if (
         is_bool_dtype(values.dtype)
         or not (is_integer_dtype(values.dtype) or is_float_dtype(values.dtype))
         or bool(values.isna().any())
     ):
-        raise ValueError(f"{column!r} must contain non-negative integer counts")
+        raise ValueError(f"{name} must contain non-negative integer counts")
     if is_float_dtype(values.dtype):
         floats = values.to_numpy(dtype=np.float64)
         if (
@@ -26,103 +28,38 @@ def _counts(frame: gpd.GeoDataFrame, column: str) -> np.ndarray:
             or (floats >= 2**63).any()
             or (floats != np.floor(floats)).any()
         ):
-            raise ValueError(f"{column!r} must contain non-negative integer counts")
+            raise ValueError(f"{name} must contain non-negative integer counts")
     elif bool((values < 0).any()) or bool((values > np.iinfo(np.int64).max).any()):
-        raise ValueError(f"{column!r} contains a count outside the int64 range")
-    return values.to_numpy(dtype=np.int64, copy=True)
+        raise ValueError(f"{name} contains a count outside the int64 range")
+    counts = values.to_numpy(dtype=np.int64, copy=True)
+    if sum(map(int, counts)) > np.iinfo(np.int64).max:
+        raise ValueError(f"total {name} exceeds the int64 range")
+    return counts
 
 
-def _prepare_matches(
-    demand, supply, demand_col, capacity_col, max_distance, max_candidates, batch_size
-):
-    if not isinstance(demand, gpd.GeoDataFrame) or not isinstance(
-        supply, gpd.GeoDataFrame
-    ):
-        raise TypeError("demand and supply must be GeoDataFrames")
-    if demand.crs is None or supply.crs is None or demand.crs != supply.crs:
-        raise ValueError("demand and supply must have the same defined CRS")
-    if not demand.crs.is_projected:
-        raise ValueError("the CRS must be projected for planar distance")
-    if (
-        isinstance(max_distance, (bool, np.bool_))
-        or not isinstance(max_distance, Real)
-        or not np.isfinite(max_distance)
-        or max_distance < 0
-    ):
-        raise ValueError("max_distance must be finite and non-negative")
-    for name, value in (("max_candidates", max_candidates), ("batch_size", batch_size)):
-        if (
-            isinstance(value, (bool, np.bool_))
-            or not isinstance(value, Integral)
-            or value < 1
-        ):
-            raise ValueError(f"{name} must be a positive integer")
-    for name, frame in (("demand", demand), ("supply", supply)):
-        geom = frame.geometry
-        if (
-            bool(geom.isna().any())
-            or bool(geom.is_empty.any())
-            or not bool(geom.is_valid.all())
-            or not bool(
-                np.isfinite(
-                    np.asarray(shapely.bounds(np.asarray(geom.array)), dtype=np.float64)
-                ).all()
-            )
-        ):
-            raise ValueError(f"{name} must contain valid, nonempty finite geometries")
+def _candidates(costs, demand, supply, unmet, unused, max_candidates):
+    """Positions in demand and supply, and cost, of the pairs to use: the
+    max_candidates cheapest supplies of each demand, cheapest first"""
+    if not isinstance(costs, pd.Series) or costs.index.nlevels != 2:
+        raise TypeError("costs must be a Series indexed by (demand, supply)")
+    if not costs.index.is_unique:
+        raise ValueError("costs index must be unique")
+    cost = costs.to_numpy(dtype=np.float64, na_value=np.nan)
+    if not (np.isfinite(cost) & (cost >= 0)).all():
+        raise ValueError("costs must be finite and non-negative")
+    d = demand.index.get_indexer(costs.index.get_level_values(0))
+    s = supply.index.get_indexer(costs.index.get_level_values(1))
+    if (d < 0).any() or (s < 0).any():
+        raise ValueError("costs must be indexed by labels of demand and supply")
 
-    unmet = _counts(demand, demand_col)
-    unused = _counts(supply, capacity_col)
-    if sum(map(int, unmet)) > np.iinfo(np.int64).max:
-        raise ValueError("total demand exceeds the int64 range")
-    if sum(map(int, unused)) > np.iinfo(np.int64).max:
-        raise ValueError("total supply exceeds the int64 range")
-
-    active_demand = np.flatnonzero(unmet)
-    active_supply = np.flatnonzero(unused)
-    demand_edges, supply_edges, distances = [], [], []
-    if len(active_supply):
-        index = cast(gpd.GeoSeries, supply.geometry.iloc[active_supply]).sindex
-        for start in range(0, len(active_demand), batch_size):
-            batch = active_demand[start : start + batch_size]
-            pairs = index.query(
-                demand.geometry.iloc[batch], predicate="dwithin", distance=max_distance
-            )
-            if pairs.shape[1] == 0:
-                continue
-            d = batch[pairs[0]]
-            s = active_supply[pairs[1]]
-            demand_geometries = np.asarray(demand.geometry.array[d])
-            supply_geometries = np.asarray(supply.geometry.array[s])
-            dist = np.asarray(
-                shapely.distance(demand_geometries, supply_geometries),
-                dtype=np.float64,
-            )
-            order = np.lexsort((s, dist, d))
-            d, s, dist = d[order], s[order], dist[order]
-            starts = np.maximum.accumulate(
-                np.where(np.r_[True, d[1:] != d[:-1]], np.arange(len(d)), 0)
-            )
-            keep = np.arange(len(d)) - starts < max_candidates
-            demand_edges.append(d[keep])
-            supply_edges.append(s[keep])
-            distances.append(dist[keep])
-
-    if demand_edges:
-        return (
-            unmet,
-            unused,
-            np.concatenate(demand_edges),
-            np.concatenate(supply_edges),
-            np.concatenate(distances),
-        )
-    return (
-        unmet,
-        unused,
-        np.array([], dtype=np.int64),
-        np.array([], dtype=np.int64),
-        np.array([], dtype=np.float64),
-    )
+    # an empty demand or supply is not a candidate
+    used = np.flatnonzero((unmet[d] > 0) & (unused[s] > 0))
+    used = used[np.lexsort((s[used], cost[used], d[used]))]
+    d, s, cost = d[used], s[used], cost[used]
+    starts = np.flatnonzero(np.r_[True, d[1:] != d[:-1]][: len(d)])
+    rank = np.arange(len(d)) - np.repeat(starts, np.diff(np.r_[starts, len(d)]))
+    keep = rank < max_candidates
+    return d[keep], s[keep], cost[keep]
 
 
 def _allocation_frame(allocations) -> pd.DataFrame:
@@ -132,7 +69,7 @@ def _allocation_frame(allocations) -> pd.DataFrame:
         {
             "demand_pos": pd.Series(dtype="int64"),
             "supply_pos": pd.Series(dtype="int64"),
-            "distance": pd.Series(dtype="float64"),
+            "cost": pd.Series(dtype="float64"),
             "count": pd.Series(dtype="int64"),
         }
     )
@@ -176,15 +113,12 @@ def _proportional_allocations(supply_pos, requested, unused, rng):
 
 @overload
 def match_supply_demand(
-    demand: gpd.GeoDataFrame,
-    supply: gpd.GeoDataFrame,
+    demand: pd.Series,
+    supply: pd.Series,
+    costs: pd.Series,
     *,
-    demand_col: str,
-    capacity_col: str,
-    max_distance: float,
-    distance_scale: float,
+    cost_scale: float,
     max_candidates: int = 32,
-    batch_size: int = 512,
     seed: int | None = None,
     return_residuals: Literal[False] = False,
 ) -> pd.DataFrame: ...
@@ -192,88 +126,103 @@ def match_supply_demand(
 
 @overload
 def match_supply_demand(
-    demand: gpd.GeoDataFrame,
-    supply: gpd.GeoDataFrame,
+    demand: pd.Series,
+    supply: pd.Series,
+    costs: pd.Series,
     *,
-    demand_col: str,
-    capacity_col: str,
-    max_distance: float,
-    distance_scale: float,
+    cost_scale: float,
     max_candidates: int = 32,
-    batch_size: int = 512,
     seed: int | None = None,
     return_residuals: Literal[True],
 ) -> tuple[pd.DataFrame, dict[str, pd.Series]]: ...
 
 
 def match_supply_demand(
-    demand: gpd.GeoDataFrame,
-    supply: gpd.GeoDataFrame,
+    demand: pd.Series,
+    supply: pd.Series,
+    costs: pd.Series,
     *,
-    demand_col: str,
-    capacity_col: str,
-    max_distance: float,
-    distance_scale: float,
+    cost_scale: float,
     max_candidates: int = 32,
-    batch_size: int = 512,
     seed: int | None = None,
     return_residuals: bool = False,
 ) -> pd.DataFrame | tuple[pd.DataFrame, dict[str, pd.Series]]:
-    """Allocate demand probabilistically by distance and remaining capacity.
+    """Allocate demand probabilistically by cost and remaining capacity.
 
     Each unit of unmet demand selects among its available candidates with weight
-    ``remaining_capacity * exp(-distance / distance_scale)``. ``distance_scale``
-    must be positive and uses CRS units. Proposals exceeding a supply's capacity
-    are allocated proportionally, using randomized systematic integer rounding.
-    Rejected demand is resampled against remaining capacity in later rounds.
+    ``remaining_capacity * exp(-cost / cost_scale)``. Proposals exceeding
+    a supply's capacity are allocated proportionally, using randomized systematic
+    integer rounding. Rejected demand is resampled against remaining capacity in
+    later rounds.
 
-    The CRS, geometry, count, candidate limit and batching conventions are the
-    same as for :func:`match_supply_demand`. Both input indices must be unique.
-    Returns an allocation DataFrame with ``demand_index`` and ``supply_index``
-    containing the original index labels, plus ``distance`` and integer ``count``.
-    Allocation rows for the same demand/supply pair are combined. Unmet demand
-    and unused supply can be computed by subtracting grouped allocation counts
-    from the corresponding input counts, including rows with no allocations.
+    Parameters
+    ----------
+    demand : pandas.Series
+        Units to allocate, non-negative integers, with a unique index.
+    supply : pandas.Series
+        Capacities, non-negative integers, with a unique index.
+    costs : pandas.Series
+        Cost of each pair that can be matched, indexed by the labels of demand,
+        then of supply: a distance, a travel time, a price or any other measure,
+        finite and non-negative, that makes a pair less likely as it grows. A
+        pair that is not given is never matched.
+    cost_scale : float
+        Increase of the cost that divides the weight by e, positive, in the unit
+        of the costs.
+    max_candidates : int, default 32
+        Number of supplies considered for each demand, the cheapest ones with some
+        capacity. It is also the maximum number of rounds.
+    seed : int, optional
+        For reproducible results.
+    return_residuals : bool, default False
+        Return the unmet demand and the unused supply too.
 
+    Returns
+    -------
+    pandas.DataFrame
+        One row per pair matched, with columns ``demand_index``, ``supply_index``,
+        ``cost`` and ``count``. With ``return_residuals``, a tuple of it and
+        of ``{"demand": unmet_demand, "supply": unused_supply}``.
+
+    Notes
+    -----
     This heuristic does not guarantee a maximum allocation; the candidate limit
-    can leave feasible demand unmet. Use ``seed`` for reproducible results.
-    If ``return_residuals`` is true, the return value is
-    ``(allocations, {"demand": unmet_demand, "supply": unused_supply})``.
-    Weighted sampling is performed on aggregated counts without expanding demand
-    into individual rows. Its weight arrays require O(demand rows with candidates
-    * max_candidates) memory, in addition to the spatial query's temporary pairs.
+    can leave feasible demand unmet. Demand is not expanded into individual units:
+    the weights need O(demand rows with candidates * max_candidates) memory.
+
+    Examples
+    --------
+    >>> demand = pd.Series([3], index=["home"])
+    >>> supply = pd.Series([2, 2], index=["a", "b"])
+    >>> costs = pd.Series(
+    ...     [0.0, 1.0],
+    ...     index=pd.MultiIndex.from_tuples([("home", "a"), ("home", "b")]),
+    ... )
+    >>> result = match_supply_demand(
+    ...     demand, supply, costs, cost_scale=1, seed=42
+    ... )
+    >>> int(result["count"].sum())
+    3
     """
     if (
-        isinstance(distance_scale, (bool, np.bool_))
-        or not isinstance(distance_scale, Real)
-        or not np.isfinite(distance_scale)
-        or distance_scale <= 0
+        isinstance(cost_scale, (bool, np.bool_))
+        or not isinstance(cost_scale, Real)
+        or not np.isfinite(cost_scale)
+        or cost_scale <= 0
     ):
-        raise ValueError("distance_scale must be finite and positive")
-    if not isinstance(demand, gpd.GeoDataFrame) or not isinstance(
-        supply, gpd.GeoDataFrame
+        raise ValueError("cost_scale must be finite and positive")
+    if (
+        isinstance(max_candidates, (bool, np.bool_))
+        or not isinstance(max_candidates, Integral)
+        or max_candidates < 1
     ):
-        raise TypeError("demand and supply must be GeoDataFrames")
-    if demand_col not in demand.columns:
-        raise ValueError(f"{demand_col!r} must be a demand column")
-    if capacity_col not in supply.columns:
-        raise ValueError(f"{capacity_col!r} must be a supply column")
+        raise ValueError("max_candidates must be a positive integer")
     if not isinstance(return_residuals, (bool, np.bool_)):
         raise TypeError("return_residuals must be a boolean")
-    if not demand.index.is_unique:
-        raise ValueError("demand index must be unique")
-    if not supply.index.is_unique:
-        raise ValueError("supply index must be unique")
     rng = np.random.default_rng(seed)
-    unmet, unused, d, s, dist = _prepare_matches(
-        demand,
-        supply,
-        demand_col,
-        capacity_col,
-        max_distance,
-        max_candidates,
-        batch_size,
-    )
+    unmet, unused = _counts(demand, "demand"), _counts(supply, "supply")
+    total_demand, total_supply = int(unmet.sum()), int(unused.sum())
+    d, s, cost = _candidates(costs, demand, supply, unmet, unused, max_candidates)
     allocations = []
     if len(d):
         starts = np.flatnonzero(np.r_[True, d[1:] != d[:-1]])
@@ -285,13 +234,11 @@ def match_supply_demand(
             eligible = (unmet[d] > 0) & (unused[s] > 0)
             if not eligible.any():
                 break
-            nearest = np.minimum.reduceat(np.where(eligible, dist, np.inf), starts)
+            cheapest = np.minimum.reduceat(np.where(eligible, cost, np.inf), starts)
             weights = np.zeros((len(starts), len(indices_by_rank)), dtype=np.float64)
             with np.errstate(over="ignore", under="ignore"):
                 weights[group[eligible], rank[eligible]] = (
-                    np.exp(
-                        -(dist[eligible] - nearest[group[eligible]]) / distance_scale
-                    )
+                    np.exp(-(cost[eligible] - cheapest[group[eligible]]) / cost_scale)
                     * unused[s[eligible]]
                 )
             tail = np.cumsum(weights[:, ::-1], axis=1)[:, ::-1]
@@ -320,7 +267,7 @@ def match_supply_demand(
                     {
                         "demand_pos": chosen_d[positive],
                         "supply_pos": chosen_s[positive],
-                        "distance": dist[chosen][positive],
+                        "cost": cost[chosen][positive],
                         "count": allocated[positive],
                     }
                 )
@@ -331,17 +278,15 @@ def match_supply_demand(
     result = _allocation_frame(allocations)
     if len(result):
         result = result.groupby(
-            ["demand_pos", "supply_pos", "distance"], sort=False, as_index=False
+            ["demand_pos", "supply_pos", "cost"], sort=False, as_index=False
         )["count"].sum()
     result = pd.DataFrame(result)
     allocated_count = int(result.loc[:, "count"].sum()) if len(result) else 0
     unmet_count = int(unmet.sum())
     unused_count = int(unused.sum())
-    original_demand = int(sum(map(int, demand[demand_col].to_numpy())))
-    original_supply = int(sum(map(int, supply[capacity_col].to_numpy())))
-    if allocated_count != original_demand - unmet_count:
+    if allocated_count != total_demand - unmet_count:
         raise RuntimeError("internal allocation accounting lost demand units")
-    if allocated_count != original_supply - unused_count:
+    if allocated_count != total_supply - unused_count:
         raise RuntimeError("internal allocation accounting lost supply units")
     result["demand_pos"] = demand.index.take(result["demand_pos"].to_numpy())
     result["supply_pos"] = supply.index.take(result["supply_pos"].to_numpy())
@@ -351,9 +296,9 @@ def match_supply_demand(
     if return_residuals:
         # Return the allocator's own accounting arrays. This is the source of truth
         # and avoids reconstructing residuals by subtracting possibly duplicated rows.
-        unmet_demand = pd.Series(unmet, index=demand.index, name=demand_col)
+        unmet_demand = pd.Series(unmet, index=demand.index, name=demand.name)
         unmet_demand = unmet_demand.astype("int64")
-        unused_supply = pd.Series(unused, index=supply.index, name=capacity_col)
+        unused_supply = pd.Series(unused, index=supply.index, name=supply.name)
         unused_supply = unused_supply.astype("int64")
         return result, {"demand": unmet_demand, "supply": unused_supply}
     return result

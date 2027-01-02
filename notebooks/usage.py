@@ -6,9 +6,8 @@ app = marimo.App(width="medium")
 with app.setup:
     import marimo as mo
 
+    import numpy as np
     import pandas as pd
-    import geopandas as gpd
-    from shapely.geometry import Point
 
     #import statisticshelpers as sh
     from src.statisticshelpers import iterative_proportional_fitting
@@ -23,20 +22,12 @@ def _():
 
     1. `iterative_proportional_fitting` adjusts a contingency table to target
        row and column totals.
-    2. `match_supply_demand` allocates spatial demand units to nearby supply
+    2. `match_supply_demand` allocates demand units to nearby supply
        locations.
 
     The examples use small datasets so that each calculation can be inspected
     directly.
     """)
-
-
-@app.cell
-def _():
-    with open("/Users/vincenttinet/Documents/GitHub/statisticshelpers/src/statisticshelpers/iterative_proportional_fitting.py", "r") as _f:
-        ...
-
-    return
 
 
 @app.cell
@@ -149,13 +140,12 @@ def _():
     ## 2. Distance-based supply-demand matching
 
     Demand rows contain one count per location, and supply rows contain one
-    capacity per location. Geometry is used only when both GeoDataFrames have
-    the same defined projected CRS.
+    capacity per location. The function uses the distances between them only,
+    computed here from coordinates in metres.
 
     In this example:
 
-    - `EPSG:3857` uses metres.
-    - `max_distance` is the search radius.
+    - `max_distance` is the search radius: further pairs are not given.
     - `distance_scale` controls how quickly candidate weight decreases.
     - `seed` makes random allocation reproducible.
     """)
@@ -165,29 +155,21 @@ def _():
 def _():
 
 
-    demand = gpd.GeoDataFrame(
+    demand = pd.DataFrame(
         {
             "demand": [8, 5, 6],
             "name": ["North", "Center", "South"],
+            "x": [0, 0, 0],
+            "y": [800, 0, -800],
         },
-        geometry=[
-            Point(0, 800),
-            Point(0, 0),
-            Point(0, -800),
-        ],
-        crs="EPSG:3857",
     )
-    supply = gpd.GeoDataFrame(
+    supply = pd.DataFrame(
         {
             "capacity": [7, 6, 8],
             "name": ["Warehouse A", "Warehouse B", "Warehouse C"],
+            "x": [-500, 500, 0],
+            "y": [100, 100, -700],
         },
-        geometry=[
-            Point(-500, 100),
-            Point(500, 100),
-            Point(0, -700),
-        ],
-        crs="EPSG:3857",
     )
     return demand, supply
 
@@ -216,13 +198,19 @@ def _():
 def _(demand, distance_scale, max_distance, supply):
     from statisticshelpers import match_supply_demand
 
+    _pairs = demand.reset_index(names="demand_id").merge(
+        supply.reset_index(names="supply_id"), how="cross"
+    )
+    _pairs["distance"] = np.hypot(
+        _pairs["x_x"] - _pairs["x_y"], _pairs["y_x"] - _pairs["y_y"]
+    )
+    distances = _pairs.set_index(["demand_id", "supply_id"])["distance"]
+
     allocations, residuals = match_supply_demand(
-        demand,
-        supply,
-        demand_col="demand",
-        capacity_col="capacity",
-        max_distance=max_distance.value,
-        distance_scale=distance_scale.value,
+        demand["demand"],
+        supply["capacity"],
+        distances[distances <= max_distance.value],
+        cost_scale=distance_scale.value,
         seed=42,
         return_residuals=True,
     )

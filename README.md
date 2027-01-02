@@ -1,7 +1,7 @@
 # statisticshelpers
 
-Small pandas and GeoPandas helpers for iterative proportional fitting, categorical
-sampling, and spatial supply-demand allocation.
+Small pandas helpers for iterative proportional fitting, categorical sampling,
+supply-demand allocation, and sequences of states.
 
 ## Installation
 
@@ -89,37 +89,42 @@ ratios = pd.DataFrame(
 sample = random_choice(df, ratios, "draws", seed=42)
 ```
 
-## Spatial supply-demand matching
+## Supply-demand matching
 
-`match_supply_demand` assigns demand units to supply locations within a maximum
-planar distance. The inputs require matching projected CRS values and use the
-CRS distance units for `max_distance` and `distance_scale`.
+`match_supply_demand` assigns demand units to supply locations, from the cost of
+each pair that can be matched: a distance, a travel time, a price or any other
+measure that makes a pair less likely as it grows. `cost_scale` has the same unit.
 
 ```python
-import geopandas as gpd
-from shapely.geometry import Point
+import pandas as pd
 from statisticshelpers import match_supply_demand
 
-demand = gpd.GeoDataFrame(
-    {"demand": [3]},
-    geometry=[Point(0, 0)],
-    crs="EPSG:3857",
-)
-supply = gpd.GeoDataFrame(
-    {"capacity": [2, 2]},
-    geometry=[Point(0, 0), Point(1, 0)],
-    crs="EPSG:3857",
+demand = pd.Series([3], index=["home"])
+supply = pd.Series([2, 2], index=["a", "b"])
+costs = pd.Series(
+    [0.0, 1.0],
+    index=pd.MultiIndex.from_tuples([("home", "a"), ("home", "b")]),
 )
 
 allocations, residuals = match_supply_demand(
     demand,
     supply,
-    demand_col="demand",
-    capacity_col="capacity",
-    max_distance=10,
-    distance_scale=1,
+    costs,
+    cost_scale=1,
     seed=42,
     return_residuals=True,
+)
+```
+
+With GeoDataFrames in a projected CRS, `pairs` of geometryhelpers gives the
+distances, here within 500 m:
+
+```python
+import geometryhelpers as gh
+
+costs = gh.pairs(demand_gdf, 500, supply_gdf)["distance"]
+match_supply_demand(
+    demand_gdf["demand"], supply_gdf["capacity"], costs, cost_scale=200
 )
 ```
 
@@ -129,6 +134,26 @@ The candidate limit can leave feasible demand unmet.
 With `return_residuals=True`, the second dictionary contains the allocator's
 exact unmet-demand and unused-supply arrays. They are conservation-checked
 against the returned allocation count before they are returned.
+
+## Sequences of states
+
+`best_sequences` chooses one state by step in each sequence, at the lowest total
+cost (the Viterbi algorithm of hidden Markov models). Costs are added: use the
+negative logarithm of probabilities.
+
+```python
+import pandas as pd
+from statisticshelpers import best_sequences
+
+states = pd.DataFrame(
+    {"sequence": 0, "step": [0, 0, 1], "cost": [1.0, 0.0, 0.0]},
+    index=["a", "b", "c"],
+)
+transitions = pd.DataFrame(
+    {"source": ["a", "b"], "target": ["c", "c"], "cost": [1.0, 5.0]}
+)
+best_sequences(states, transitions)  # a, then c
+```
 
 ## Development
 
