@@ -3,7 +3,7 @@
 Changes of statisticshelpers, by version. Versions are published on the
 `https://prefix.dev/urbandev` conda channel.
 
-## Unreleased
+## 0.2.0 (2027-01-02)
 
 - Breaking: `match_supply_demand` takes the demand, the supply and the costs of
   their pairs (distances, travel times or any other measure) as Series, instead

@@ -3,7 +3,7 @@ authors = [{name = "chourmo", email = "vincenttinet@icloud.com"}]
 dependencies = ["numpy>=2.5.1,<3", "pandas>=3.0.5,<4", "pyarrow>=24.0.0,<27"]
 name = "statisticshelpers"
 requires-python = ">=3.12"
-version = "0.1.1"
+version = "0.2.0"
 description = "Small statistical and allocation helpers"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -37,7 +37,7 @@ test = "python -m pytest"
 
 [tool.pixi.package]
 name = "statisticshelpers"
-version = "0.1.1"
+version = "0.2.0"
 publish = true
 
 [tool.pixi.package.build]
